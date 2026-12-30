@@ -213,7 +213,8 @@
     .card img { width: 72px; height: 56px; object-fit: contain; }
     .card div { margin-top: 4px; font-size: 14px; }
     .card small { display: block; margin-top: 2px; color: var(--muted); }
-    .card.off, .card.used { opacity: .38; }
+    .card.off { opacity: .38; }
+    .card.picked { border-color: var(--accent); }
     .history-list { display: grid; gap: 8px; }
     .history-item {
       display: grid;
@@ -544,7 +545,9 @@
         card.type = "button";
         card.className = "card";
         if (mode === "agents" && !enabledAgents.has(item.uuid)) card.classList.add("off");
-        if (isDimmed(item)) card.classList.add("used");
+        if (lastResult && lastResult.mode === mode && lastResult.item.uuid === item.uuid) {
+          card.classList.add("picked");
+        }
         const img = document.createElement("img");
         img.alt = item.name;
         img.src = iconUrl(item);
