@@ -175,6 +175,7 @@
       margin: 0;
       width: 58px;
       text-align: center;
+      cursor: pointer;
     }
     .picked-row img {
       width: 52px;
@@ -222,6 +223,7 @@
       background: #15222c;
       border: 1px solid var(--line);
       padding: 8px 10px;
+      cursor: pointer;
     }
     .history-item img { width: 56px; height: 44px; object-fit: contain; }
     .history-item strong { display: block; }
@@ -235,7 +237,7 @@
 <body>
   <main>
     <h1>无畏契约随机转盘</h1>
-    <p class="lead">先在菜单里打开英雄池，再抽角色或枪械。选中的角色会留在转盘上并变暗。</p>
+    <p class="lead">先在菜单里打开英雄池。禁用或选过的角色会留在转盘上并变暗，点头像可以再看立绘。</p>
     <div class="menubar">
       <button type="button" class="active" data-mode="agents">角色转盘</button>
       <button type="button" data-mode="weapons">枪械转盘</button>
@@ -283,7 +285,7 @@
           <span>还没有抽签</span>
         </div>
         <div class="picked" id="pickedBox" hidden>
-          <p>本轮已选</p>
+          <p>选过的角色，点头像可以再看一眼</p>
           <div class="picked-row" id="pickedRow"></div>
         </div>
       </div>
@@ -456,6 +458,11 @@
       return visibleAgents().filter(item => enabledAgents.has(item.uuid));
     }
 
+    function wheelItems() {
+      if (mode === "weapons") return weapons.slice();
+      return visibleAgents();
+    }
+
     function usedSet() {
       return mode === "weapons" ? usedWeapons : usedAgents;
     }
@@ -467,12 +474,13 @@
     }
 
     function isDimmed(item) {
+      if (mode === "agents" && !enabledAgents.has(item.uuid)) return true;
       if (noRepeat) return usedSet().has(item.uuid);
       return Boolean(lastResult && lastResult.mode === mode && lastResult.item.uuid === item.uuid);
     }
 
     function refreshItems() {
-      items = currentPool();
+      items = wheelItems();
     }
 
     function drawWheel() {
@@ -536,9 +544,7 @@
         card.type = "button";
         card.className = "card";
         if (mode === "agents" && !enabledAgents.has(item.uuid)) card.classList.add("off");
-        if (isDimmed(item) && (mode === "weapons" || enabledAgents.has(item.uuid))) {
-          card.classList.add("used");
-        }
+        if (isDimmed(item)) card.classList.add("used");
         const img = document.createElement("img");
         img.alt = item.name;
         img.src = iconUrl(item);
@@ -586,15 +592,29 @@
         del.textContent = "删除";
         del.addEventListener("click", () => deleteHistory(entry.id));
         row.append(img, text, del);
+        row.addEventListener("click", event => {
+          if (event.target === del) return;
+          previewItem(entry.uuid);
+        });
         historyList.append(row);
       });
+    }
+
+    function findItem(uuid) {
+      return agents.concat(weapons).find(item => item.uuid === uuid);
+    }
+
+    function previewItem(uuid) {
+      const item = findItem(uuid);
+      if (item) showResult(item);
     }
 
     function roundPicks() {
       const seen = new Set();
       const list = [];
       history.forEach(entry => {
-        if (entry.mode !== mode || seen.has(entry.uuid) || !usedSet().has(entry.uuid)) return;
+        if (entry.mode !== mode || seen.has(entry.uuid)) return;
+        if (noRepeat && !usedSet().has(entry.uuid)) return;
         seen.add(entry.uuid);
         list.push(entry);
       });
@@ -603,19 +623,15 @@
 
     function renderPicked() {
       pickedRow.innerHTML = "";
-      if (!noRepeat) {
+      const picks = roundPicks();
+      if (!picks.length) {
         pickedBox.hidden = true;
         return;
       }
       pickedBox.hidden = false;
-      const picks = roundPicks();
-      if (!picks.length) {
-        pickedRow.innerHTML = '<div class="empty">还没有选过</div>';
-        return;
-      }
-      picks.forEach((entry, index) => {
+      picks.forEach(entry => {
         const figure = document.createElement("figure");
-        if (lastResult && lastResult.item.uuid === entry.uuid && index === picks.length - 1) {
+        if (lastResult && lastResult.item.uuid === entry.uuid) {
           figure.className = "now";
         }
         const img = document.createElement("img");
@@ -624,6 +640,7 @@
         const caption = document.createElement("figcaption");
         caption.textContent = entry.name;
         figure.append(img, caption);
+        figure.addEventListener("click", () => previewItem(entry.uuid));
         pickedRow.append(figure);
       });
     }
@@ -635,7 +652,7 @@
         poolSummary.textContent = "已选 " + pool.length + " / " + visibleAgents().length;
       }
       if (!pool.length) {
-        statusBox.textContent = mode === "agents" ? "英雄池是空的，先选角色或定位。" : "当前没有可抽枪械。";
+        statusBox.textContent = mode === "agents" ? "当前没有可抽角色，禁用的角色会留在转盘上并变暗。" : "当前没有可抽枪械。";
       } else if (noRepeat && !available.length) {
         statusBox.textContent = "当前池已经抽完。再点开始会进入新一轮。";
       } else if (noRepeat) {
