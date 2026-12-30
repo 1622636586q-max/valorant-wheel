@@ -22,31 +22,31 @@
       color: var(--text);
     }
     main {
-      width: min(1100px, calc(100% - 32px));
+      width: min(1200px, calc(100% - 32px));
       margin: 0 auto;
       padding: 28px 0 40px;
     }
     h1 { margin: 0 0 8px; font-size: 32px; }
     h2 { margin: 0 0 12px; font-size: 20px; }
     .lead { margin: 0 0 18px; color: var(--muted); }
-    .tabs, .roles, .pool-actions, .history-actions, .result-actions {
+    .menubar, .roles, .pool-actions, .history-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
     }
-    .tabs { margin-bottom: 18px; }
+    .menubar { margin-bottom: 18px; }
     button {
       border: 1px solid var(--line);
       background: var(--panel);
       color: var(--text);
       cursor: pointer;
     }
-    .tabs button, .roles button, .pool-actions button, .history-actions button, .ghost {
+    .menubar button, .roles button, .pool-actions button, .history-actions button, .ghost {
       width: auto;
       padding: 10px 16px;
       font-size: 16px;
     }
-    .tabs button.active, .roles button.active { background: var(--accent); border-color: var(--accent); }
+    .menubar button.active, .roles button.active { background: var(--accent); border-color: var(--accent); }
     .stage {
       display: grid;
       grid-template-columns: minmax(280px, 640px) 1fr;
@@ -127,21 +127,68 @@
     .status { margin: 12px 0 0; color: var(--muted); min-height: 1.4em; }
     .result {
       margin-top: 18px;
-      min-height: 220px;
+      min-height: 280px;
       display: grid;
       justify-items: center;
       align-content: center;
       gap: 10px;
       text-align: center;
     }
-    .result img {
-      max-width: 220px;
-      max-height: 160px;
+    .portrait-wrap {
+      width: 100%;
+      min-height: 240px;
+      display: grid;
+      place-items: end center;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(255,70,85,.18), transparent 46%),
+        #101920;
+      overflow: hidden;
+    }
+    .portrait-wrap img {
+      max-width: 100%;
+      max-height: 280px;
       object-fit: contain;
-      background: #0f1923;
+      animation: rise .45s ease;
+    }
+    .portrait-wrap.weapon img {
+      max-height: 120px;
+      margin: 40px 0;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(18px) scale(.96); }
+      to { opacity: 1; transform: none; }
     }
     .result strong { font-size: 28px; }
     .result span { color: var(--muted); }
+    .picked {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .picked p { margin: 0 0 10px; color: var(--muted); }
+    .picked-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .picked-row figure {
+      margin: 0;
+      width: 58px;
+      text-align: center;
+    }
+    .picked-row img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      background: #101920;
+      border: 1px solid var(--line);
+    }
+    .picked-row figcaption {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .picked-row .now img { border-color: var(--accent); }
     .pool-head, .history-head {
       display: flex;
       justify-content: space-between;
@@ -165,8 +212,7 @@
     .card img { width: 72px; height: 56px; object-fit: contain; }
     .card div { margin-top: 4px; font-size: 14px; }
     .card small { display: block; margin-top: 2px; color: var(--muted); }
-    .card.off { opacity: .38; }
-    .card.used { outline: 1px solid #6d7c88; }
+    .card.off, .card.used { opacity: .38; }
     .history-list { display: grid; gap: 8px; }
     .history-item {
       display: grid;
@@ -189,13 +235,14 @@
 <body>
   <main>
     <h1>无畏契约随机转盘</h1>
-    <p class="lead">先选英雄池，再抽角色或枪械。可以只抽某个定位，也可以打开不重复模式。</p>
-    <div class="tabs">
+    <p class="lead">先在菜单里打开英雄池，再抽角色或枪械。选中的角色会留在转盘上并变暗。</p>
+    <div class="menubar">
       <button type="button" class="active" data-mode="agents">角色转盘</button>
       <button type="button" data-mode="weapons">枪械转盘</button>
+      <button type="button" id="poolMenu">英雄池</button>
     </div>
 
-    <section class="block" id="poolBlock">
+    <section class="block" id="poolBlock" hidden>
       <div class="pool-head">
         <div>
           <h2>英雄池</h2>
@@ -234,6 +281,10 @@
         <p class="status" id="status"></p>
         <div class="result" id="result">
           <span>还没有抽签</span>
+        </div>
+        <div class="picked" id="pickedBox" hidden>
+          <p>本轮已选</p>
+          <div class="picked-row" id="pickedRow"></div>
         </div>
       </div>
     </section>
@@ -324,6 +375,10 @@
       return ICONS[item.uuid];
     }
 
+    function portraitUrl(item) {
+      return item.role ? ("portraits/" + item.uuid + ".webp") : iconUrl(item);
+    }
+
     const canvas = document.getElementById("wheel");
     const ctx = canvas.getContext("2d");
     const spinButton = document.getElementById("spin");
@@ -331,10 +386,13 @@
     const resultBox = document.getElementById("result");
     const roster = document.getElementById("roster");
     const poolBlock = document.getElementById("poolBlock");
+    const poolMenu = document.getElementById("poolMenu");
     const poolSummary = document.getElementById("poolSummary");
     const statusBox = document.getElementById("status");
     const historyList = document.getElementById("historyList");
     const noRepeatInput = document.getElementById("noRepeat");
+    const pickedBox = document.getElementById("pickedBox");
+    const pickedRow = document.getElementById("pickedRow");
     const images = {};
     const colors = ["#1f3140", "#243b4a", "#2c4656", "#19303c"];
 
@@ -349,6 +407,7 @@
     let usedWeapons = new Set();
     let history = [];
     let noRepeat = false;
+    let poolOpen = false;
 
     function loadState() {
       try {
@@ -407,9 +466,13 @@
       return pool.filter(item => !usedSet().has(item.uuid));
     }
 
+    function isDimmed(item) {
+      if (noRepeat) return usedSet().has(item.uuid);
+      return Boolean(lastResult && lastResult.mode === mode && lastResult.item.uuid === item.uuid);
+    }
+
     function refreshItems() {
-      items = availableItems();
-      if (!items.length) items = [];
+      items = currentPool();
     }
 
     function drawWheel() {
@@ -435,6 +498,8 @@
       ctx.rotate(rotation);
       items.forEach((item, index) => {
         const start = index * slice;
+        ctx.save();
+        ctx.globalAlpha = isDimmed(item) ? 0.28 : 1;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.arc(0, 0, radius, start, start + slice);
@@ -444,7 +509,6 @@
         ctx.strokeStyle = "#0f1923";
         ctx.stroke();
 
-        ctx.save();
         ctx.rotate(start + slice / 2);
         const image = images[item.uuid];
         if (image) {
@@ -472,7 +536,7 @@
         card.type = "button";
         card.className = "card";
         if (mode === "agents" && !enabledAgents.has(item.uuid)) card.classList.add("off");
-        if (noRepeat && usedSet().has(item.uuid) && (mode === "weapons" || enabledAgents.has(item.uuid))) {
+        if (isDimmed(item) && (mode === "weapons" || enabledAgents.has(item.uuid))) {
           card.classList.add("used");
         }
         const img = document.createElement("img");
@@ -526,6 +590,44 @@
       });
     }
 
+    function roundPicks() {
+      const seen = new Set();
+      const list = [];
+      history.forEach(entry => {
+        if (entry.mode !== mode || seen.has(entry.uuid) || !usedSet().has(entry.uuid)) return;
+        seen.add(entry.uuid);
+        list.push(entry);
+      });
+      return list.reverse();
+    }
+
+    function renderPicked() {
+      pickedRow.innerHTML = "";
+      if (!noRepeat) {
+        pickedBox.hidden = true;
+        return;
+      }
+      pickedBox.hidden = false;
+      const picks = roundPicks();
+      if (!picks.length) {
+        pickedRow.innerHTML = '<div class="empty">还没有选过</div>';
+        return;
+      }
+      picks.forEach((entry, index) => {
+        const figure = document.createElement("figure");
+        if (lastResult && lastResult.item.uuid === entry.uuid && index === picks.length - 1) {
+          figure.className = "now";
+        }
+        const img = document.createElement("img");
+        img.alt = entry.name;
+        img.src = ICONS[entry.uuid] || "";
+        const caption = document.createElement("figcaption");
+        caption.textContent = entry.name;
+        figure.append(img, caption);
+        pickedRow.append(figure);
+      });
+    }
+
     function updateStatus() {
       const pool = currentPool();
       const available = availableItems();
@@ -539,14 +641,20 @@
       } else if (noRepeat) {
         statusBox.textContent = "不重复模式开启，当前池还剩 " + available.length + " / " + pool.length;
       } else {
-        statusBox.textContent = "当前可抽 " + available.length + " 项";
+        statusBox.textContent = "当前可抽 " + pool.length + " 项";
       }
       spinButton.disabled = spinning || !pool.length;
       redrawButton.disabled = spinning || !lastResult;
     }
 
     function updateView(resetRotation) {
-      poolBlock.style.display = mode === "agents" ? "block" : "none";
+      const showPool = mode === "agents" && poolOpen;
+      poolBlock.hidden = !showPool;
+      poolMenu.hidden = mode !== "agents";
+      poolMenu.classList.toggle("active", showPool);
+      document.querySelectorAll(".menubar button[data-mode]").forEach(button => {
+        button.classList.toggle("active", button.dataset.mode === mode);
+      });
       document.querySelectorAll("#roleFilters button").forEach(button => {
         const role = button.dataset.role;
         const active = role === "all" ? selectedRoles.includes("all") : selectedRoles.includes(role);
@@ -557,20 +665,25 @@
       if (resetRotation) rotation = 0;
       renderRoster();
       renderHistory();
+      renderPicked();
       updateStatus();
       drawWheel();
     }
 
     function showResult(item) {
       resultBox.innerHTML = "";
+      const wrap = document.createElement("div");
+      wrap.className = "portrait-wrap" + (item.role ? "" : " weapon");
       const image = document.createElement("img");
-      image.src = images[item.uuid] ? images[item.uuid].src : iconUrl(item);
+      image.src = portraitUrl(item);
       image.alt = item.name;
+      image.onerror = () => { image.src = iconUrl(item); };
+      wrap.append(image);
       const name = document.createElement("strong");
       name.textContent = item.name;
       const english = document.createElement("span");
       english.textContent = item.role ? item.english + " · " + ROLE_LABEL[item.role] : item.english;
-      resultBox.append(image, name, english);
+      resultBox.append(wrap, name, english);
     }
 
     function addHistory(item) {
@@ -606,7 +719,10 @@
       const entry = history.find(item => item.id === id);
       history = history.filter(item => item.id !== id);
       if (entry && noRepeat) usedSetFor(entry.mode).delete(entry.uuid);
-      if (lastResult && lastResult.historyId === id) lastResult = null;
+      if (lastResult && lastResult.historyId === id) {
+        lastResult = null;
+        resultBox.innerHTML = "<span>还没有抽签</span>";
+      }
       saveState();
       updateView(false);
     }
@@ -628,14 +744,16 @@
       if (isRedraw) restoreLastResult();
       maybeStartNewRound();
       refreshItems();
-      if (!items.length) {
+      const choices = availableItems();
+      if (!items.length || !choices.length) {
         updateView(false);
         return;
       }
       spinning = true;
       spinButton.disabled = true;
       redrawButton.disabled = true;
-      const winner = Math.floor(Math.random() * items.length);
+      const chosen = choices[Math.floor(Math.random() * choices.length)];
+      const winner = items.findIndex(item => item.uuid === chosen.uuid);
       const slice = Math.PI * 2 / items.length;
       const targetCenter = winner * slice + slice / 2;
       const pointer = -Math.PI / 2;
@@ -647,7 +765,6 @@
       const end = rotation + delta;
       const duration = 4200;
       const started = performance.now();
-      const chosen = items[winner];
 
       function frame(now) {
         const t = Math.min(1, (now - started) / duration);
@@ -671,23 +788,25 @@
       if (spinning) return;
       mode = nextMode;
       lastResult = null;
-      document.querySelectorAll(".tabs button").forEach(button => {
-        button.classList.toggle("active", button.dataset.mode === mode);
-      });
+      if (mode !== "agents") poolOpen = false;
       resultBox.innerHTML = "<span>还没有抽签</span>";
       updateView(true);
       await loadImages(mode === "weapons" ? weapons : agents);
       drawWheel();
     }
 
-    document.querySelectorAll(".tabs button").forEach(button => {
+    document.querySelectorAll(".menubar button[data-mode]").forEach(button => {
       button.addEventListener("click", () => setMode(button.dataset.mode));
+    });
+    poolMenu.addEventListener("click", () => {
+      if (spinning || mode !== "agents") return;
+      poolOpen = !poolOpen;
+      updateView(false);
     });
     document.querySelectorAll("#roleFilters button").forEach(button => {
       button.addEventListener("click", () => {
         if (spinning) return;
-        const role = button.dataset.role;
-        selectedRoles = [role];
+        selectedRoles = [button.dataset.role];
         lastResult = null;
         resultBox.innerHTML = "<span>还没有抽签</span>";
         saveState();
@@ -711,6 +830,7 @@
       lastResult = null;
       saveState();
       renderHistory();
+      renderPicked();
       updateStatus();
     });
     noRepeatInput.addEventListener("change", () => {
