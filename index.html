@@ -464,6 +464,7 @@
     let rotation = 0;
     let spinning = false;
     let lastResult = null;
+    let shownItem = null;
     let selectedRoles = ["all"];
     let enabledAgents = new Set(agents.map(item => item.uuid));
     let usedAgents = new Set();
@@ -753,7 +754,19 @@
       drawWheel();
     }
 
+    function clearShownResult() {
+      shownItem = null;
+      resultBox.innerHTML = "<span>还没有抽签</span>";
+    }
+
+    function syncShownResult() {
+      if (!shownItem) return;
+      const stillThere = history.some(entry => entry.mode === mode && entry.uuid === shownItem.uuid);
+      if (!stillThere) clearShownResult();
+    }
+
     function showResult(item) {
+      shownItem = item;
       resultBox.innerHTML = "";
       const wrap = document.createElement("div");
       wrap.className = "portrait-wrap" + (item.role ? "" : " weapon");
@@ -838,8 +851,8 @@
       if (entry && noRepeat) usedSetFor(entry.mode).delete(entry.uuid);
       if (lastResult && lastResult.historyId === id) {
         lastResult = null;
-        resultBox.innerHTML = "<span>还没有抽签</span>";
       }
+      syncShownResult();
       saveState();
       updateView(false);
     }
@@ -906,7 +919,7 @@
       mode = nextMode;
       lastResult = null;
       if (mode !== "agents") poolOpen = false;
-      resultBox.innerHTML = "<span>还没有抽签</span>";
+      clearShownResult();
       updateView(true);
       await loadImages(mode === "weapons" ? weapons : agents);
       drawWheel();
@@ -924,12 +937,18 @@
       poolOpen = false;
       updateView(false);
     });
+    document.addEventListener("click", event => {
+      if (!poolOpen || mode !== "agents") return;
+      if (poolBlock.contains(event.target) || poolMenu.contains(event.target)) return;
+      poolOpen = false;
+      updateView(false);
+    });
     document.querySelectorAll("#roleFilters button").forEach(button => {
       button.addEventListener("click", () => {
         if (spinning) return;
         selectedRoles = [button.dataset.role];
         lastResult = null;
-        resultBox.innerHTML = "<span>还没有抽签</span>";
+        clearShownResult();
         saveState();
         updateView(true);
       });
@@ -949,10 +968,9 @@
     document.getElementById("clearHistory").addEventListener("click", () => {
       history = history.filter(entry => entry.mode !== mode);
       lastResult = null;
+      clearShownResult();
       saveState();
-      renderHistory();
-      renderPicked();
-      updateStatus();
+      updateView(false);
     });
     noRepeatInput.addEventListener("change", () => {
       noRepeat = noRepeatInput.checked;
