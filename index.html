@@ -143,6 +143,41 @@
     }
     .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
     .switch input:checked + span::after { transform: translateX(22px); }
+    .budget {
+      margin-top: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .budget[hidden] { display: none; }
+    .budget-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+    }
+    .budget-head button, .budget-presets button {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    .budget input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: #15222c;
+      color: var(--text);
+      font-size: 16px;
+    }
+    .budget-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .budget-presets button.active, .budget-head button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
     .status { margin: 12px 0 0; color: var(--muted); min-height: 1.4em; }
     .result {
       margin-top: 18px;
@@ -330,6 +365,19 @@
       <div class="panel">
         <button class="spin" id="spin" type="button">开始抽签</button>
         <button class="ghost" id="redraw" type="button" disabled>重选</button>
+        <div class="budget" id="budgetBox" hidden>
+          <div class="budget-head">
+            <span>当前预算</span>
+            <button type="button" id="budgetUnlimited">不限</button>
+          </div>
+          <input id="budgetInput" type="number" min="0" max="9000" step="50" placeholder="输入金币，例如 800">
+          <div class="budget-presets" id="budgetPresets">
+            <button type="button" data-budget="800">手枪局 800</button>
+            <button type="button" data-budget="2400">2400</button>
+            <button type="button" data-budget="3900">3900</button>
+            <button type="button" data-budget="9000">9000</button>
+          </div>
+        </div>
         <label class="switch-row">
           <span>不重复模式：抽完当前池全部角色后再开始新一轮</span>
           <span class="switch">
@@ -398,26 +446,26 @@
     ];
 
     const weapons = [
-      { name: "标配", english: "Classic", uuid: "29a0cfab-485b-f5d5-779a-b59f85e204a8" },
-      { name: "短炮", english: "Shorty", uuid: "42da8ccc-40d5-affc-beec-15aa47b42eda" },
-      { name: "狂怒", english: "Frenzy", uuid: "44d4e95c-4157-0037-81b2-17841bf2e8e3" },
-      { name: "鬼魅", english: "Ghost", uuid: "1baa85b4-4c70-1284-64bb-6481dfc3bb4e" },
-      { name: "正义", english: "Sheriff", uuid: "e336c6b8-418d-9340-d77f-7a9e4cfe0702" },
-      { name: "追猎", english: "Bandit", uuid: "410b2e0b-4ceb-1321-1727-20858f7f3477" },
-      { name: "蜂刺", english: "Stinger", uuid: "f7e1b454-4ad4-1063-ec0a-159e56b58941" },
-      { name: "骇灵", english: "Spectre", uuid: "462080d1-4035-2937-7c09-27aa2a5c27a7" },
-      { name: "雄鹿", english: "Bucky", uuid: "910be174-449b-c412-ab22-d0873436b21b" },
-      { name: "判官", english: "Judge", uuid: "ec845bf4-4f79-ddda-a3da-0db3774b2794" },
-      { name: "獠犬", english: "Bulldog", uuid: "ae3de142-4d85-2547-dd26-4e90bed35cf7" },
-      { name: "戍卫", english: "Guardian", uuid: "4ade7faa-4cf1-8376-95ef-39884480959b" },
-      { name: "幻影", english: "Phantom", uuid: "ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a" },
-      { name: "狂徒", english: "Vandal", uuid: "9c82e19d-4575-0200-1a81-3eacf00cf872" },
-      { name: "悍狼", english: "Warden", uuid: "8db0a1bf-4a50-832a-4566-faaaa6d250ca" },
-      { name: "飞将", english: "Marshal", uuid: "c4883e50-4494-202c-3ec3-6b8a9284f00b" },
-      { name: "莽侠", english: "Outlaw", uuid: "5f0aaf7a-4289-3998-d5ff-eb9a5cf7ef5c" },
-      { name: "冥驹", english: "Operator", uuid: "a03b24d3-4319-996d-0f8c-94bbfba1dfc7" },
-      { name: "战神", english: "Ares", uuid: "55d8a0f4-4274-ca67-fe2c-06ab45efdf58" },
-      { name: "奥丁", english: "Odin", uuid: "63e6c2b6-4a8e-869c-3d4c-e38355226584" }
+      { name: "标配", english: "Classic", uuid: "29a0cfab-485b-f5d5-779a-b59f85e204a8", cost: 0 },
+      { name: "短炮", english: "Shorty", uuid: "42da8ccc-40d5-affc-beec-15aa47b42eda", cost: 300 },
+      { name: "狂怒", english: "Frenzy", uuid: "44d4e95c-4157-0037-81b2-17841bf2e8e3", cost: 450 },
+      { name: "鬼魅", english: "Ghost", uuid: "1baa85b4-4c70-1284-64bb-6481dfc3bb4e", cost: 500 },
+      { name: "正义", english: "Sheriff", uuid: "e336c6b8-418d-9340-d77f-7a9e4cfe0702", cost: 800 },
+      { name: "追猎", english: "Bandit", uuid: "410b2e0b-4ceb-1321-1727-20858f7f3477", cost: 600 },
+      { name: "蜂刺", english: "Stinger", uuid: "f7e1b454-4ad4-1063-ec0a-159e56b58941", cost: 1100 },
+      { name: "骇灵", english: "Spectre", uuid: "462080d1-4035-2937-7c09-27aa2a5c27a7", cost: 1600 },
+      { name: "雄鹿", english: "Bucky", uuid: "910be174-449b-c412-ab22-d0873436b21b", cost: 850 },
+      { name: "判官", english: "Judge", uuid: "ec845bf4-4f79-ddda-a3da-0db3774b2794", cost: 1850 },
+      { name: "獠犬", english: "Bulldog", uuid: "ae3de142-4d85-2547-dd26-4e90bed35cf7", cost: 2050 },
+      { name: "戍卫", english: "Guardian", uuid: "4ade7faa-4cf1-8376-95ef-39884480959b", cost: 2250 },
+      { name: "幻影", english: "Phantom", uuid: "ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a", cost: 2900 },
+      { name: "狂徒", english: "Vandal", uuid: "9c82e19d-4575-0200-1a81-3eacf00cf872", cost: 2900 },
+      { name: "悍狼", english: "Warden", uuid: "8db0a1bf-4a50-832a-4566-faaaa6d250ca", cost: 2900 },
+      { name: "飞将", english: "Marshal", uuid: "c4883e50-4494-202c-3ec3-6b8a9284f00b", cost: 950 },
+      { name: "莽侠", english: "Outlaw", uuid: "5f0aaf7a-4289-3998-d5ff-eb9a5cf7ef5c", cost: 2400 },
+      { name: "冥驹", english: "Operator", uuid: "a03b24d3-4319-996d-0f8c-94bbfba1dfc7", cost: 4700 },
+      { name: "战神", english: "Ares", uuid: "55d8a0f4-4274-ca67-fe2c-06ab45efdf58", cost: 1600 },
+      { name: "奥丁", english: "Odin", uuid: "63e6c2b6-4a8e-869c-3d4c-e38355226584", cost: 3200 }
     ];
 
     const ROLE_LABEL = {
@@ -454,6 +502,9 @@
     const statusBox = document.getElementById("status");
     const historyList = document.getElementById("historyList");
     const noRepeatInput = document.getElementById("noRepeat");
+    const budgetBox = document.getElementById("budgetBox");
+    const budgetInput = document.getElementById("budgetInput");
+    const budgetUnlimited = document.getElementById("budgetUnlimited");
     const pickedBox = document.getElementById("pickedBox");
     const pickedRow = document.getElementById("pickedRow");
     const images = {};
@@ -472,6 +523,7 @@
     let history = [];
     let noRepeat = false;
     let poolOpen = false;
+    let budget = null;
 
     function loadState() {
       try {
@@ -483,6 +535,8 @@
         if (Array.isArray(saved.history)) history = saved.history;
         if (Array.isArray(saved.selectedRoles) && saved.selectedRoles.length) selectedRoles = saved.selectedRoles;
         noRepeat = Boolean(saved.noRepeat);
+        if (saved.budget === null || saved.budget === undefined) budget = null;
+        else if (Number.isFinite(Number(saved.budget))) budget = Math.max(0, Math.min(9000, Math.round(Number(saved.budget))));
       } catch (err) {}
     }
 
@@ -493,7 +547,8 @@
         usedWeapons: Array.from(usedWeapons),
         history,
         selectedRoles,
-        noRepeat
+        noRepeat,
+        budget
       }));
     }
 
@@ -515,8 +570,12 @@
       return agents.filter(item => selectedRoles.includes("all") || selectedRoles.includes(item.role));
     }
 
+    function canAfford(item) {
+      return budget === null || item.cost <= budget;
+    }
+
     function currentPool() {
-      if (mode === "weapons") return weapons.slice();
+      if (mode === "weapons") return weapons.filter(canAfford);
       return visibleAgents().filter(item => enabledAgents.has(item.uuid));
     }
 
@@ -537,6 +596,7 @@
 
     function isDimmed(item) {
       if (mode === "agents" && !enabledAgents.has(item.uuid)) return true;
+      if (mode === "weapons" && !canAfford(item)) return true;
       if (noRepeat) return usedSet().has(item.uuid);
       return Boolean(lastResult && lastResult.mode === mode && lastResult.item.uuid === item.uuid);
     }
@@ -650,7 +710,7 @@
         const name = document.createElement("strong");
         name.textContent = entry.name;
         const meta = document.createElement("span");
-        meta.textContent = [entry.english, entry.roleLabel, entry.time].filter(Boolean).join(" · ");
+        meta.textContent = [entry.english, entry.roleLabel, entry.cost !== undefined ? String(entry.cost) : "", entry.time].filter(Boolean).join(" · ");
         text.append(name, meta);
         const del = document.createElement("button");
         del.type = "button";
@@ -718,11 +778,13 @@
         poolSummary.textContent = "已选 " + pool.length + " / " + visibleAgents().length;
       }
       if (!pool.length) {
-        statusBox.textContent = mode === "agents" ? "当前没有可抽角色，禁用的角色会留在转盘上并变暗。" : "当前没有可抽枪械。";
+        statusBox.textContent = mode === "agents" ? "当前没有可抽角色，禁用的角色会留在转盘上并变暗。" : "当前预算买不起任何枪械。";
       } else if (noRepeat && !available.length) {
         statusBox.textContent = "当前池已经抽完。再点开始会进入新一轮。";
       } else if (noRepeat) {
         statusBox.textContent = "不重复模式开启，当前池还剩 " + available.length + " / " + pool.length;
+      } else if (mode === "weapons" && budget !== null) {
+        statusBox.textContent = "预算 " + budget + "，当前可买 " + pool.length + " / " + weapons.length + " 把";
       } else {
         statusBox.textContent = "当前可抽 " + pool.length + " 项";
       }
@@ -735,6 +797,12 @@
       poolBlock.hidden = !showPool;
       poolMenu.hidden = mode !== "agents";
       poolMenu.classList.toggle("active", showPool);
+      budgetBox.hidden = mode !== "weapons";
+      budgetInput.value = budget === null ? "" : String(budget);
+      budgetUnlimited.classList.toggle("active", budget === null);
+      document.querySelectorAll("#budgetPresets button").forEach(button => {
+        button.classList.toggle("active", budget !== null && Number(button.dataset.budget) === budget);
+      });
       historyTitle.textContent = mode === "weapons" ? "选枪记录" : "选人记录";
       document.querySelectorAll(".menubar button[data-mode]").forEach(button => {
         button.classList.toggle("active", button.dataset.mode === mode);
@@ -778,7 +846,7 @@
       const name = document.createElement("strong");
       name.textContent = item.name;
       const english = document.createElement("span");
-      english.textContent = item.role ? item.english + " · " + ROLE_LABEL[item.role] : item.english;
+      english.textContent = item.role ? item.english + " · " + ROLE_LABEL[item.role] : item.english + " · " + item.cost;
       resultBox.append(wrap, name, english);
       if (item.role && typeof ABILITIES !== "undefined" && ABILITIES[item.uuid]) {
         const box = document.createElement("div");
@@ -824,6 +892,7 @@
         name: item.name,
         english: item.english,
         roleLabel: item.role ? ROLE_LABEL[item.role] : "枪械",
+        cost: item.role ? undefined : item.cost,
         mode,
         time: now.toLocaleString("zh-CN", { hour12: false })
       };
@@ -976,6 +1045,29 @@
       noRepeat = noRepeatInput.checked;
       saveState();
       updateView(false);
+    });
+    function applyBudget(nextBudget) {
+      if (spinning) return;
+      budget = nextBudget;
+      saveState();
+      updateView(false);
+    }
+    budgetUnlimited.addEventListener("click", () => applyBudget(null));
+    budgetInput.addEventListener("change", () => {
+      const raw = budgetInput.value.trim();
+      if (!raw) {
+        applyBudget(null);
+        return;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value)) {
+        applyBudget(budget);
+        return;
+      }
+      applyBudget(Math.max(0, Math.min(9000, Math.round(value))));
+    });
+    document.querySelectorAll("#budgetPresets button").forEach(button => {
+      button.addEventListener("click", () => applyBudget(Number(button.dataset.budget)));
     });
     spinButton.addEventListener("click", () => spin(false));
     redrawButton.addEventListener("click", () => spin(true));
